@@ -97,6 +97,7 @@ CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
       // XR globals.
       let xrButton = null;
+      let xrButtonNeu = null;
       let xrImmersiveRefSpace = null;
       let xrInlineRefSpace = null;
 
@@ -106,20 +107,30 @@ CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
       let scene = new Scene();
       let solarSystem = new Gltf2Node({url: 'media/gltf/space/space.gltf'});
       scene.addNode(solarSystem);
-      scene.addNode(new SkyboxNode({url: 'media/textures/milky-way-4k.png'}));
-
+      let skybox = new SkyboxNode({url: 'media/textures/milky-way-4k.png'});
+      scene.addNode(skybox);
       function initXR() {
         xrButton = new WebXRButton({
           onRequestSession: onRequestSession,
           onEndSession: onEndSession
         });
         document.querySelector('header').appendChild(xrButton.domElement);
+        xrButtonNeu = new WebXRButton({
+          onRequestSession: onRequestSessionAR,
+          onEndSession: onEndSession,
+          textEnterXRTitle: "START AR",
+          textXRNotFoundTitle: "AR NOT FOUND",
+          textExitXRTitle: "EXIT AR",
+});
 
+document.querySelector('header').appendChild(xrButtonNeu.domElement);
         if (navigator.xr) {
           navigator.xr.isSessionSupported('immersive-vr').then((supported) => {
             xrButton.enabled = supported;
           });
-
+          navigator.xr.isSessionSupported('immersive-ar').then((supported) => {
+            xrButtonNeu.enabled = supported;
+          });
           // Start up an inline session, which should always be supported on
           // browsers that support WebXR regardless of the available hardware.
           navigator.xr.requestSession('inline').then((session) => {
@@ -140,9 +151,20 @@ CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
         });
       }
 
+      function onRequestSessionAR() {
+        return navigator.xr.requestSession('immersive-ar').then((session) => {
+        xrButtonNeu.setSession(session);
+        session.isImmersive = true;
+        session.isAR = true;
+        onSessionStarted(session);
+    });
+}
       function onSessionStarted(session) {
-        session.addEventListener('end', onSessionEnded);
 
+        session.addEventListener('end', onSessionEnded);
+        if (session.isImmersive && session.isAR) {
+          skybox.visible = false;
+}
         if (!gl) {
           gl = createWebGLContext({
             xrCompatible: true
@@ -200,11 +222,17 @@ CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
       }
 
       function onSessionEnded(event) {
-        // Only reset the button when the immersive session ends.
         if (event.session.isImmersive) {
-          xrButton.setSession(null);
-        }
+        if (event.session.isAR) {
+        xrButtonNeu.setSession(null)
+        skybox.visible = true;
+      } else {
+        xrButton.setSession(null);
       }
+    }
+  }
+  
+
 
       // Called every time a XRSession requests that a new frame be drawn.
       function onXRFrame(t, frame) {
